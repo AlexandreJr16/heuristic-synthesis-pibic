@@ -495,24 +495,31 @@ Figuras: `figuras_v2/wastar_curva_mapa_mediano` (`den012d`, o mapa de razão med
   não superestimam as do mapa degradado, que só perde arestas.
 - **Quando atualizar compensa (§9):** em operações, atualizar a Memória-100 se paga a partir de ~921
   buscas entre mudanças (mediana; c = 1), ou de ~105 a 154 com a memória mais barata de cada mapa. Abaixo
-  disso, a fórmula é a melhor escolha. O limiar escala com 1/c.
+  disso, a fórmula é a melhor escolha. O limiar escala com 1/c. **Com o c medido (§17.3), que vai de
+  5,6 (10 pivôs) a 21 (100 pivôs), o limiar contra a fórmula cai para 21 a 49 buscas;** a atualização
+  incremental ideal não o encurta (§17.1).
+- **Não é sorte da síntese (§17.2):** 3 ressínteses com semente fixa por mapa vencem a memória
+  congelada como a original, em 17 de 17 mapas; as sínteses variam ~14× menos que os mapas.
 - **O preço da fórmula (§8):** caminhos ~10% mais longos que o ótimo, no estático e no degradado.
 - **O mecanismo (§10):** a memória congelada perde em degrau assim que o caminho ótimo desvia; se o
   caminho não muda, ela não perde.
 - **A forma da fórmula vale mais que um peso (§13):** com o mesmo ρ, o WA\* expande 1,55× o que a fórmula
   expande no original e 1,33× no degradado (média geométrica entre 15 mapas, IC 95% BCa 1,37–1,93 e
   1,22–1,58; todos os mapas a favor da fórmula); num 16º
-  mapa nem a busca gulosa chega ao ρ da fórmula.
+  mapa nem a busca gulosa chega ao ρ da fórmula. **Isso vale em expansões; em tempo, com a fórmula
+  interpretada como árvore, o WA\* e a GBFS são mais rápidos em 16 de 16 mapas no degradado (§17.3).**
 
 ## 15. Limitações que continuam
 
-- **P3:** os tempos não sustentam conclusão; o v2 grava as colunas de tempo, mas a análise não
-  as usa.
-- **P5:** cada mapa tem uma fórmula só, de uma síntese não reprodutível.
+- **P3:** resolvido em parte (§17.3): o tempo foi medido em 200 pares por mapa, num núcleo só, mas
+  sem fixar o governador da CPU (sem sudo) e só no Organic 30% com semente 42. A fórmula é avaliada por
+  um interpretador de árvore; compilada, o custo por expansão cairia, e a comparação de tempo com o
+  WA\* pode mudar.
+- **P5:** resolvido (§17.2): síntese com semente, determinística, e 3 fórmulas novas por mapa.
 - **P8:** o colapso de pivô foi mantido (§6) e entra nas médias.
 - **P11:** 3 problemas do `den602d` divergem de março na linha de base (§4).
 - **Ponto de equilíbrio:** o custo é contado em operações, com 1 expansão = c visitas de BFS; o c real
-  depende da implementação e não foi medido (P3). Não entra o custo da pré-computação inicial, que é o
+  depende da implementação; nesta, medido, vai de 5,6 a 21 visitas por expansão (§17.3). Não entra o custo da pré-computação inicial, que é o
   mesmo para os dois regimes da memória, nem o da síntese da fórmula, que é feita uma vez, fora de
   linha.
 
@@ -590,3 +597,199 @@ Tabelas: `tabelas_v2/b8_fracao_alterada.csv`, `b8_fracao_por_padrao.csv`, `b8_ra
 `b8_q_faixa_resumo.csv`, `b8_q_faixa_por_mapa.csv`, `b8_frase.csv` (e o mesmo em
 `tabelas_v2_fora_treino/`). Dados: `medicoes/incremental_v2.csv`. Figura:
 `figuras_v2/fracao_distancias_mudam`.
+
+### 17.2 Teste 4: ressíntese com semente fixa (`sintese_worker --saida`, `ressintese_v2`, `b11_ressintese.py`)
+
+**Pergunta.** Cada mapa tinha uma fórmula só, de uma síntese não reprodutível (`std::random_device`).
+A vitória sobre a memória congelada pode ter sido sorte do sorteio.
+
+**Método.**
+
+- **A síntese.** É a do A9 (`mt19937` com a semente passada ao worker; todo sorteio fora da região
+  OpenMP). A população, as gerações, os tamanhos das árvores, a elite, a penalidade, os pares de treino
+  e as flags são os de março.
+- **Determinismo.** A `arena` com semente 1 deu a mesma fórmula, `(+ (sqr deltaY) (sqr deltaX))`, com
+  aptidão 1,135225, em duas execuções com 1 thread, numa com 6 threads e no arquivo de agosto:
+  **idêntica**.
+- **As fórmulas novas.** São 51: as sementes 1, 2 e 3 nos 17 mapas, em `formulas_v2_seed/formulas_v2_seed.csv`,
+  com o mapa, a semente, a fórmula, a aptidão, os nós, a profundidade e o tempo de síntese. As fórmulas
+  de março (`dados/resultados_sintese.csv`) e o `sintese_repetida.csv` do A9 ficaram intactos.
+- **A avaliação.** Cada fórmula, sintetizada no original, é avaliada sem nova síntese no protocolo v2:
+  o original, mais 5 padrões × 3 níveis × as 5 sementes do v2. A fórmula de março entra como
+  `run_seed = 0` e reproduz exatamente as expansões do `robustez_v2`, o que o b11 confere.
+- **O que se registra.** Por mapa, cenário e fórmula: o ganho sobre a Manhattan (média geométrica), o
+  ρ (média geométrica, com a Manhattan como ótimo) e a taxa de superestimação na célula de origem.
+
+**Resultado.**
+
+| Fórmulas (de 4) que vencem a Memória-100 congelada | degradado | 10% | 20% | 30% |
+|---|---|---|---|---|
+| 4 | 17 | 16 | 17 | 17 |
+| 2 | 0 | 1 (brc100d) | 0 | 0 |
+| 0, 1 ou 3 | 0 | 0 | 0 | 0 |
+
+- **A única exceção.** No `brc100d` a 10%, as sementes 1 e 3 ficam logo abaixo da memória
+  congelada: 2,40× e 2,37×, contra 2,44×. A fórmula de março e a semente 2 ficam acima (2,52× e 2,45×).
+  Nos padrões agregados, as 4 vencem nos 17 mapas.
+- **Variação entre sínteses.** O CV do ganho entre as 4 fórmulas de cada mapa tem mediana 0,014 (de
+  0,004 a 0,027), contra 0,198 entre os mapas. No ρ, 0,005 (0,001 a 0,034) contra 0,024. As sínteses
+  diferem entre si muito menos que os mapas.
+- **Dominância sobre a GBFS.** As 4 fórmulas expandem menos que a GBFS (o ponto mais baixo da curva do
+  WA\*, §13) nos 16 mapas com pares fora do treino, no original e no degradado.
+- **A original é típica?** Ela fica entre a pior e a melhor das 3 novas em 10 de 17 mapas no original
+  e em 8 de 17 no degradado. Acima de todas, em 5 e 6 mapas; abaixo de todas, em 2 e 3. Não é uma
+  sorteada de sorte: ela cai dos dois lados.
+- **Superestimação na origem.** É de praticamente 100% para as 4 fórmulas (mediana 0,999 a 1,000 em
+  todos os cenários): todas são inadmissíveis do mesmo jeito.
+
+> A vantagem da fórmula sobre a memória congelada se mantém em **4 de 4** sínteses independentes em
+> **17 de 17** mapas; a variação entre sínteses é **CV = 0,014** no ganho (mediana entre os mapas; de
+> 0,004 a 0,027), contra **0,198** entre os mapas. Fora do treino: 4 de 4 em 16 de 16; 0,015 contra 0,169.
+
+A condição de parada do prompt (uma fórmula nova perde para a Memória-100 congelada na maioria dos
+mapas) não acontece.
+
+Tabelas: `tabelas_v2/ressintese_avaliacao.csv`, `ressintese_contagem_vitorias.csv`,
+`ressintese_variancia.csv`, `ressintese_variancia_por_mapa.csv`, `ressintese_gbfs.csv`,
+`ressintese_gbfs_contagem.csv`, `ressintese_original_tipica.csv` e `ressintese_frase.csv` (e o mesmo
+em `tabelas_v2_fora_treino/`). Figura: `figuras_v2/ressintese_ganho`.
+
+### 17.3 Teste 2: tempo medido e o c (`tempo_v2`, `b10_tempo.py`)
+
+**Pergunta.** O §9 conta o custo em operações e assume que uma expansão vale c visitas de BFS, com c
+de 1 a 10. Quanto vale o c de fato?
+
+**Ambiente.**
+
+- **Núcleo e processos.** Uma thread, presa ao núcleo 2 (`taskset -c 2`), com nenhum outro processo
+  do experimento rodando: a carga média no início foi 0,07.
+- **Governador.** Não foi possível fixá-lo em `performance`, porque exige sudo. Ficou em `powersave`
+  com EPP `balance_performance` (`medicoes/tempo_ambiente.txt`).
+- **Pares.** São 200 por mapa, fora do treino, estratificados pelo comprimento ótimo com
+  `mt19937(20260820)`. A `arena` não tem pares fora do treino e fica fora (n = 16). Os mesmos pares
+  são medidos no original e no Organic 30% com semente 42 do v2.
+- **Medição.** Cada busca tem 1 aquecimento e 5 medições com `steady_clock` só em volta da busca; usa-se
+  a mediana. As BFS do recálculo completo, por número de pivôs, têm o mesmo protocolo.
+
+**O c.** Há duas formas de calculá-lo:
+
+- **c marginal (principal).** A inclinação de Theil-Sen do tempo da busca contra as expansões, por
+  mapa, dividida pelo tempo por visita da BFS. A inclinação separa o custo por expansão do custo fixo
+  de cada busca: o A\* aloca matrizes h × w a cada chamada, cerca de 40 µs.
+- **c pela razão.** O tempo da busca dividido pelas expansões, como o prompt pede. Ele inclui o custo
+  fixo e por isso sai maior.
+
+| pivôs | c marginal, mediana [mín; máx] | c pela razão, mediana [mín; máx] |
+|---|---|---|
+| 10 | 5,6 [3,9; 6,8] | 9,5 [8,0; 12,3] |
+| 20 | 7,8 [3,7; 10,2] | 13,5 [9,3; 15,2] |
+| 50 | 11,8 [0,2; 17,2] | 20,4 [0,3; 25,7] |
+| 100 | 21,0 [11,8; 34,3] | 32,2 [25,3; 42,7] |
+
+O c cresce com k, como esperado: a memória avalia k pivôs por nó. Com 50 pivôs ou mais, ele passa do
+teto de 10 assumido no §9.
+
+**Q\* com o c medido** (mediana entre os mapas, todos os níveis):
+
+| contra | pivôs | Q\*_mud | Q\*_inc | Q\*_total | Q\* em tempo (total) |
+|---|---|---|---|---|---|
+| fórmula | 10 | 23 | 30 | 24 | 13 |
+| fórmula | 20 | 24 | 32 | 27 | 25 |
+| fórmula | 50 | 36 | 50 | 41 | 87 |
+| fórmula | 100 | 38 | 48 | 41 | 254 |
+| memória sem atualização | 10 | 7 | 9 | 8 | 9 |
+| memória sem atualização | 100 | 17 | 22 | 20 | 20 |
+
+- **O Q\* em tempo.** Ele cobra de cada heurística o seu próprio tempo por expansão:
+  Q\* = U·τ_bfs ÷ (E_alt·τ_alt − E_mem·τ_mem).
+- **Onde atualizar nunca compensa em tempo.** Contra a fórmula, há combinações de mapa e nível em que
+  a memória atualizada é mais lenta por busca, mesmo expandindo menos: 2 de 48 com 10 pivôs, 6 com 50
+  e 7 com 100.
+- **Condição de parada (Q\*_inc < 10 na maioria dos mapas).**
+  - Contra a fórmula, nenhum mapa fica abaixo de 10 com nenhum número de pivôs.
+  - Contra a memória sem atualização com 10 pivôs, 9 de 16 mapas ficam abaixo de 10. Ali o Q\*_total
+    também fica abaixo de 10 (12 de 16), então não é efeito do incremental: com tão poucos pivôs, o
+    recálculo é barato.
+
+**Tempo como métrica** (ganho sobre a Manhattan, média geométrica nos 16 mapas, degradado):
+
+| estratégia | em tempo | em expansões |
+|---|---|---|
+| Memória-10 atualizada | 2,44 | 5,35 |
+| Memória-20 atualizada | 2,16 | 6,41 |
+| GBFS | 1,72 | 2,46 |
+| WA\* (w\*) | 1,69 | 2,09 |
+| Memória-50 atualizada | 1,55 | 6,79 |
+| Memória-100 atualizada | 1,19 | 8,79 |
+| Fórmula | 1,10 | 2,63 |
+| Memória-10 congelada | 0,85 | 1,14 |
+| Memória-100 congelada | 0,26 | 1,20 |
+
+- **O que se mantém.** A fórmula é mais rápida que a memória congelada, com qualquer número de pivôs,
+  nos 16 mapas. A memória atualizada é mais rápida que a fórmula. As duas conclusões do mote valem em
+  tempo.
+- **O que muda.**
+  - Em tempo, a melhor memória é a de 10 pivôs, não a de 100: avaliar 100 pivôs por nó custa mais do que
+    as expansões economizadas.
+  - A fórmula expande menos que o WA\* e a GBFS, mas é **mais lenta que os dois em 16 de 16 mapas** no
+    degradado (e em 14 e 15 de 16 no original). A fórmula é interpretada como árvore a cada chamada:
+    cerca de 262 ns por expansão, contra 97 ns da Manhattan e 111 ns do WA\* no original.
+  - A vantagem do §13 sobre o WA\* vale em expansões, não em tempo com esta implementação.
+
+> Uma expansão do A\* custa entre **5,6 e 21,0** visitas da BFS (c marginal, mediana entre os mapas,
+> de 10 a 100 pivôs; 9 a 32 pela razão); com o c medido, o ponto de equilíbrio contra a fórmula fica
+> entre **21 e 49** buscas (de 10 a 100 pivôs, do incremental ideal ao recálculo completo); a ordem
+> entre fórmula e memória nos dois regimes em tempo é **igual** à ordem em expansões, mas a ordem entre
+> todas as estratégias **muda** (Memória-10 passa à frente da Memória-100; WA\* e GBFS, à frente da
+> fórmula).
+
+Tabelas: `tabelas_v2/tempo_por_expansao.csv`, `c_medido.csv`, `c_medido_resumo.csv`,
+`tempo_q_estrela_c_medido.csv`, `tempo_q_estrela_resumo.csv`, `tempo_q_estrela_por_pivos.csv`,
+`tempo_ganho_sobre_manhattan.csv` e `tempo_frase.csv`. Dados: `medicoes/tempo_busca_v2.csv`,
+`tempo_bfs_v2.csv` e `tempo_ambiente.txt`. Figura: `figuras_v2/c_medido`.
+
+### 17.4 Conferências (`b9_conferencias_jbcs.py`)
+
+1. **ρ ≤ w no WA\*.** Nenhum par viola: 0 de 47.980 no original (maior ρ/w = 0,859) e 0 de 3.598.500
+   no degradado (0,915).
+2. **Calibração do w.** 11 de 17 mapas passaram de w = 3: arena2 e brc202d até 40; den000d, den005d,
+   den501d e den602d até 20; brc100d, brc201d, den012d, hrt201n e lak506d até 10. A GBFS virou o teto
+   em 7: o `brc100d` (fora da curva) e 6 casados com a GBFS (arena2, brc202d, den000d, den005d, den501d
+   e den602d).
+3. **Os 174.075 pares.** São 2.321 pares com `id % 10 == 0` nos 17 mapas (todos válidos no v2) × 5
+   sementes × 5 padrões × 3 níveis. Em todos, o caminho da Manhattan tem o comprimento da BFS.
+4. **Farthest-first fora da componente.** Aconteceu em 1 de 340 combinações (mapa, semente, n): no
+   `brc201d`, semente 42, n = 20. A componente do primeiro pivô tinha 3 células, e 17 pivôs caíram fora
+   dela.
+5. **Pivô em célula bloqueada.** Aconteceu em 4.873 de 5.100 combinações. Nelas, 0 de 6.660.540
+   caminhos da memória atualizada saem maiores que o ótimo (0 de 6.963.000 em todos os pares).
+6. **Permutação com 10.000.**
+   - **Conferências.** O atalho por projeções dá o mesmo F que o b1 nas 8 linhas, e com 200
+     permutações reproduz o p do b1 nas 8.
+   - **Resultado.** Com 10.000 permutações, p = 0,0001 nas 8, que é o menor p possível. O maior F nulo
+     é 0,09, contra F observados de 4,4 a 30,5. Nenhuma conclusão muda a 5%.
+7. **Rank-biserial pareada.** São 148 Wilcoxon pareados (b1, b4 e b7), em
+   `tabelas_v2/efeito_pareado.csv`. O sinal é igual ao do δ de Cliff em 143. O |r| mediano é 1,00,
+   contra |δ| mediano de 0,69: com n = 17 e todos os mapas na mesma direção, r satura em ±1.
+
+Tabelas: `tabelas_v2/b9_c1_rho_menor_que_w.csv` a `b9_c6_permutacao_10000.csv`, `b9_resumo.csv` e
+`efeito_pareado.csv`.
+
+### 17.5 Ordem e comandos
+
+```sh
+# 1. sintese com semente (a parte longa, ~6 h em 6 nucleos)
+cd analise/estatistica-2026-08
+OMP_NUM_THREADS=1 .venv/bin/python scripts/sintese_pool.py --sementes 1,2,3 --maiores-primeiro
+# 2. teste 1 (paralelo) e, com a maquina livre, teste 4 e teste 2
+cd ../../codigo/robustez-2026-11
+make incremental && make juntar-incremental
+make ressintese P=12 CPUS=0-11 && make juntar-ressintese
+make tempo NUCLEO=2 && make juntar-tempo   # sozinho na maquina
+# 3. analises (b8 e b11 nos dois recortes; b9 e b10 no fim)
+cd ../../analise/estatistica-2026-08
+OMP_NUM_THREADS=1 .venv/bin/python scripts/run_all.py --v2
+```
+
+O `codigo/robustez-2026-11/noite_jbcs.sh` faz os passos 1 e 2 em sequência, esperando a síntese
+terminar e a máquina ficar livre antes do teste de tempo.
