@@ -689,7 +689,8 @@ de 1 a 10. Quanto vale o c de fato?
 O c cresce com k, como esperado: a memória avalia k pivôs por nó. Com 50 pivôs ou mais, ele passa do
 teto de 10 assumido no §9.
 
-**Q\* com o c medido** (mediana entre os mapas, todos os níveis):
+**Q\* com o c medido** (mediana das 48 combinações de mapa × nível; a frase abaixo usa a mediana entre
+os mapas da mediana de cada mapa, por isso os números diferem um pouco):
 
 | contra | pivôs | Q\*_mud | Q\*_inc | Q\*_total | Q\* em tempo (total) |
 |---|---|---|---|---|---|

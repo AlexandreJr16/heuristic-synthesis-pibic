@@ -159,7 +159,7 @@ frase = (f"Uma expansão do A* custa entre {cmin:.1f} e {cmax:.1f} visitas da BF
          f"equilíbrio contra a fórmula fica entre {mil(qlo)} e {mil(qhi)} buscas (medianas entre os mapas, de "
          f"{qn.index.min()} a {qn.index.max()} pivôs, incremental ideal a recálculo completo; cobrando de cada "
          f"heurística o seu próprio custo por expansão, {', '.join(f'{mil(v)} com {n}' for n, v in qt_n.items())} "
-         f"pivôs, e atualizar nunca compensa em {', '.join(f'{v} mapas com {n}' for n, v in nunca.items() if v)}"
+         f"pivôs, e atualizar nunca compensa em {', '.join(f'{v} mapa' + ('s' if v > 1 else '') + f' com {n}' for n, v in nunca.items() if v)}"
          f"{'' if nunca.sum() else 'nenhum mapa'}); a ordem entre fórmula e Memória-100 nos dois regimes em tempo é "
          f"{'igual à' if igual else 'diferente da'} ordem em expansões"
          + ("" if igual_todas else " (entre todas as estratégias, alguma posição muda)") + ".")
